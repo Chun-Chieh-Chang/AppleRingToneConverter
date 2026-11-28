@@ -352,7 +352,7 @@ async function handleSelectedFile(file) {
 
   if (file.size > LARGE_FILE_BYTES) {
     els.sizeWarning.textContent =
-      "提醒：此檔案超過 150 MB，在手機瀏覽器內轉檔可能受限於記憶體容量；建議使用較短片段或桌面版工具。";
+      "提醒：此檔案超過 150 MB，在手機瀏覽器內轉檔可能受限於記憶體容量；建議改用電腦瀏覽器或較短片段進行轉檔。";
     els.sizeWarning.hidden = false;
   }
 

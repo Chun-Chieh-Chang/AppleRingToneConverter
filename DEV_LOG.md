@@ -1,5 +1,25 @@
 # Development Log - Apple Ringtone Converter
 
+## [2026-11-28] 全面 MECE 瘦身清理：移除過期 Streamlit 與桌面版，純化為 GitHub Pages 專案
+
+### 任務描述
+使用者確認僅保留「純前端 GitHub Pages 網頁版 (`web/`)」，要求徹底清除無效與過期的程式碼、舊版平台設定與快取殘留檔案，並同步更新文件。
+
+### 根因分析 (RCA)
+- 專案歷經 Streamlit 雲端版、Tkinter 桌面打包版到現今純前端 `FFmpeg.wasm` + GitHub Pages 版，倉庫中仍遺留大量舊階段檔案（`streamlit_app.py`、`locked_timeline.py`、`main.py`、`core/`、`tests/`、`build_portable.py`、`run_app.bat`、`packages.txt`、`requirements.txt`、`.streamlit/`、`.github/workflows/main.yml`）。
+- 另有 `.devcontainer/devcontainer.json` 與 `__pycache__/converter.cpython-314.pyc` 曾被誤提交至 Git 追蹤，以及本機殘留的 `AppleRingtoneConverter.spec`、`dist/`、`.pytest_cache/` 與根目錄 `__pycache__/`。
+- `web/tests/e2e_playwright.py` 原本透過 `sys.path` 匯入 `core.converter.AudioConverter`，存在跨架構耦合。
+
+### 矯正與預防措施 (CAPA)
+1. **解除 E2E 對 Python `core/` 的耦合**：將 `web/tests/e2e_playwright.py` 改為內建獨立 `probe_media_info()`（直接呼叫系統 `ffmpeg` 探測產出 `.m4r` / `.m4a`），並移除 `web/src/app.js` 大檔提醒中對已刪除桌面版的過期文字。
+2. **MECE 清理過期檔案與追蹤快取**：移除 `.devcontainer/`、`.github/workflows/main.yml`、`.streamlit/`、`core/`、`tests/`、`build_portable.py`、`locked_timeline.py`、`main.py`、`packages.txt`、`requirements.txt`、`run_app.bat`、`streamlit_app.py`、`__pycache__/`、`AppleRingtoneConverter.spec`、`dist/`、`.pytest_cache/`，並精簡 `.gitignore`。
+3. **文件 100% 同步**：重寫並對齊 `README.md`、`docs/ARCHITECTURE.md`、`docs/USER_GUIDE.md`、`wiki/HOME.md`，移除所有已刪除元件說明。
+
+### 驗證結果
+- `npm --prefix web test`：7/7 通過。
+- `npm --prefix web run build`：16 項靜態產物驗證通過。
+- `python -u web/tests/e2e_playwright.py`（無 `core/` 目錄環境下執行）：真實 `FFmpeg.wasm` `.m4r` (`30.00s`) 與 `.m4a` (`10.00s`) 產出探測通過、0 console/page/HTTP 錯誤、全視口 RWD 通過。
+
 ## [2026-11-28] 輕量手機升級：主畫面圖示 (Manifest + Touch Icon) 與 Web Share API 檔案分享
 
 ### 任務描述

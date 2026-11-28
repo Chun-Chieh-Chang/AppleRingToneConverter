@@ -2,9 +2,11 @@ import http.server
 import math
 import os
 import posixpath
+import re
+import shutil
 import socketserver
 import struct
-import sys
+import subprocess
 import tempfile
 import threading
 import wave
@@ -22,8 +24,27 @@ SCREENSHOT_DIR = Path(
 )
 SUBPATH = "/AppleRingToneConverter/"
 
-sys.path.insert(0, str(PROJECT_ROOT))
-from core.converter import AudioConverter  # noqa: E402
+
+def probe_media_info(media_path: Path) -> dict:
+    ffmpeg_bin = shutil.which("ffmpeg")
+    assert ffmpeg_bin, "Host FFmpeg required to probe downloaded M4R/M4A artifacts"
+    proc = subprocess.run(
+        [ffmpeg_bin, "-i", str(media_path)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    stderr = proc.stderr or ""
+    duration = 0.0
+    match = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", stderr)
+    if match:
+        h, m, s = match.groups()
+        duration = int(h) * 3600 + int(m) * 60 + float(s)
+    return {
+        "duration": duration,
+        "has_video": bool(re.search(r"Stream.*Video:", stderr)),
+        "has_audio": bool(re.search(r"Stream.*Audio:", stderr)),
+    }
 
 
 def generate_sine_wav(path: Path, duration_sec: float, freq: float = 440.0, sample_rate: int = 8000):
@@ -146,9 +167,6 @@ def run_e2e():
             generate_sine_wav(wav_28, 28.0, freq=440.0)
             generate_sine_wav(wav_45, 45.0, freq=523.25)
             wav_broken.write_bytes(b"not a valid media file")
-
-            converter = AudioConverter()
-            assert converter.ffmpeg_path, "Host FFmpeg required to probe downloaded M4R/M4A artifacts"
 
             with sync_playwright() as p:
                 print("[E2E] Launching Chromium...", flush=True)
@@ -290,7 +308,7 @@ def run_e2e():
                 download.save_as(str(m4r_path))
                 assert m4r_path.stat().st_size > 10_000, "Downloaded M4R unexpectedly small"
 
-                m4r_info = converter.get_media_info(str(m4r_path))
+                m4r_info = probe_media_info(m4r_path)
                 assert m4r_info["has_audio"] is True
                 assert m4r_info["has_video"] is False
                 assert 29.5 <= m4r_info["duration"] <= 30.5, f"Unexpected M4R duration: {m4r_info}"
@@ -361,7 +379,7 @@ def run_e2e():
                 assert download2.suggested_filename == "short_28s.m4a"
                 m4a_path = tmp / "downloaded.m4a"
                 download2.save_as(str(m4a_path))
-                m4a_info = converter.get_media_info(str(m4a_path))
+                m4a_info = probe_media_info(m4a_path)
                 assert m4a_info["has_audio"] is True
                 assert m4a_info["has_video"] is False
                 assert 9.5 <= m4a_info["duration"] <= 10.5, f"Unexpected M4A duration: {m4a_info}"
