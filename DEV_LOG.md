@@ -1,5 +1,18 @@
 # Development Log - Apple Ringtone Converter
 
+## [2026-11-28] 輕量手機升級：主畫面圖示 (Manifest + Touch Icon) 與 Web Share API 檔案分享
+
+### 任務描述
+在實體 iPhone Safari 驗證線上純前端版運作正常後，補上零 Service Worker 快取風險的兩項輕量手機體驗升級：
+1. `manifest.webmanifest`、`apple-touch-icon.png` (180×180)、`icon-192.png`、`icon-512.png` 與 `icon.svg`，支援 iOS Safari「加入主畫面」專屬圖示。
+2. 轉檔完成後的「📤 分享 / 傳送到檔案或 GarageBand」按鈕（`navigator.share({ files })`），自動偵測支援度並處理使用者取消 (`AbortError`)。
+
+### 驗證結果
+- `npm --prefix web test`：7/7 通過（含 `canShareAudioFile` 與 `isShareAbortError` 單元測試）。
+- `npm --prefix web run build`：16 項靜態產物（含 `manifest.webmanifest` 與全部圖示檔）驗證通過。
+- `web/tests/e2e_playwright.py`：確認 0 個 Service Worker 註冊、Manifest 與 PNG/SVG 圖示 HTTP 200 載入、375px 下含分享鈕無溢出且熱區 ≥ 44px、點擊分享正常傳遞 `.m4r` File 與忽略 `AbortError`。
+- `python -m pytest tests`：11/11 通過。
+
 ## [2026-11-28] 根治線上版工具休眠：純前端 FFmpeg.wasm + GitHub Pages 架構
 
 ### 任務描述

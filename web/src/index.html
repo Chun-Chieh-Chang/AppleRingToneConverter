@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Apple Ringtone Converter — iPhone 鈴聲製作工具</title>
   <meta name="description" content="免上傳、永不休眠的純前端 iPhone 鈴聲 (.m4r) 轉檔與 30 秒剪輯工具。">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="鈴聲轉檔">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#F9FAFB" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0F172A" media="(prefers-color-scheme: dark)">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -156,11 +164,17 @@
 
         <div id="result-panel" class="result-panel" hidden>
           <div class="alert alert-success" role="status">
-            🎉 轉檔成功！所有處理皆於您的瀏覽器本機完成，點擊下方按鈕即可儲存鈴聲。
+            🎉 轉檔成功！所有處理皆於您的瀏覽器本機完成，點擊下方按鈕即可儲存或分享鈴聲。
           </div>
-          <a id="download-link" class="btn btn-success btn-full" href="#" download="ringtone.m4r">
-            ⬇️ 下載 ringtone.m4r
-          </a>
+          <div class="result-actions">
+            <a id="download-link" class="btn btn-success btn-full" href="#" download="ringtone.m4r">
+              ⬇️ 下載 ringtone.m4r
+            </a>
+            <button type="button" id="share-btn" class="btn btn-secondary btn-full" hidden>
+              📤 分享 / 傳送到檔案或 GarageBand
+            </button>
+          </div>
+          <div id="share-error" class="alert alert-warning" role="status" hidden></div>
           <div class="result-audio-wrap">
             <span class="result-audio-label">轉檔成品試聽：</span>
             <audio id="result-player" class="media-player" controls preload="metadata"></audio>

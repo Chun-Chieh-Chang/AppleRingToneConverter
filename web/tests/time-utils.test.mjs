@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildFfmpegArgs,
+  canShareAudioFile,
   computeLockedWindow,
   formatFileSize,
   formatSeconds,
   formatTrimTime,
+  isShareAbortError,
   sanitizeDownloadName,
   validateTrimRange,
 } from "../src/time-utils.js";
@@ -119,3 +121,40 @@ test("sanitizeDownloadName and formatFileSize behave deterministically", () => {
   assert.equal(formatFileSize(2048), "2.0 KB");
   assert.equal(formatFileSize(5 * 1024 * 1024), "5.0 MB");
 });
+
+test("canShareAudioFile and isShareAbortError handle Web Share feature detection safely", () => {
+  const sampleFile = { name: "ring.m4r", size: 1234 };
+  assert.equal(canShareAudioFile(null, sampleFile), false);
+  assert.equal(canShareAudioFile({ share: () => {} }, sampleFile), false);
+  assert.equal(
+    canShareAudioFile(
+      { share: async () => {}, canShare: () => false },
+      sampleFile
+    ),
+    false
+  );
+  assert.equal(
+    canShareAudioFile(
+      {
+        share: async () => {},
+        canShare: () => {
+          throw new TypeError("unsupported");
+        },
+      },
+      sampleFile
+    ),
+    false
+  );
+  assert.equal(
+    canShareAudioFile(
+      { share: async () => {}, canShare: ({ files }) => files?.length === 1 },
+      sampleFile
+    ),
+    true
+  );
+  assert.equal(canShareAudioFile({ share: async () => {}, canShare: () => true }, null), false);
+  assert.equal(isShareAbortError({ name: "AbortError" }), true);
+  assert.equal(isShareAbortError({ name: "NotAllowedError" }), false);
+  assert.equal(isShareAbortError(null), false);
+});
+

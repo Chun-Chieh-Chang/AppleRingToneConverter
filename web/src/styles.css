@@ -657,6 +657,12 @@ body {
   gap: 16px;
 }
 
+.result-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .result-audio-wrap {
   display: flex;
   flex-direction: column;

@@ -1,0 +1,23 @@
+{
+  "name": "Apple Ringtone Converter",
+  "short_name": "鈴聲轉檔",
+  "description": "免上傳、永不休眠的純前端 iPhone 鈴聲 (.m4r) 轉檔與 30 秒剪輯工具",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0F172A",
+  "theme_color": "#3B82F6",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

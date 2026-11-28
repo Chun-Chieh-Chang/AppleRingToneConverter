@@ -50,6 +50,7 @@ class SubpathHandler(http.server.SimpleHTTPRequestHandler):
         ".json": "application/json",
         ".svg": "image/svg+xml",
         ".png": "image/png",
+        ".webmanifest": "application/manifest+json",
     }
 
     def __init__(self, *args, **kwargs):
@@ -190,6 +191,19 @@ def run_e2e():
                 # 1. Load initial page at 375x812 (Light mode)
                 print(f"[E2E] Navigating to {base_url}", flush=True)
                 page.goto(base_url, wait_until="networkidle")
+                print("[E2E] Checking manifest, icons, and zero Service Worker...", flush=True)
+                sw_count = page.evaluate(
+                    "async () => (navigator.serviceWorker ? (await navigator.serviceWorker.getRegistrations()).length : 0)"
+                )
+                assert sw_count == 0, f"Expected 0 service workers, got {sw_count}"
+                manifest_res = page.request.get(f"{base_url}manifest.webmanifest")
+                assert manifest_res.status == 200
+                manifest_data = manifest_res.json()
+                assert manifest_data["short_name"] == "鈴聲轉檔"
+                for icon_rel in ["icons/icon.svg", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png"]:
+                    icon_res = page.request.get(f"{base_url}{icon_rel}")
+                    assert icon_res.status == 200 and len(icon_res.body()) > 100, f"Bad icon asset: {icon_rel}"
+
                 print("[E2E] Page loaded, checking 375px Light & Dark...", flush=True)
                 page.evaluate("() => { localStorage.setItem('arc-theme', 'light'); document.documentElement.setAttribute('data-theme', 'light'); }")
                 check_responsive_invariants(page, "375-light-initial")
@@ -280,6 +294,46 @@ def run_e2e():
                 assert m4r_info["has_audio"] is True
                 assert m4r_info["has_video"] is False
                 assert 29.5 <= m4r_info["duration"] <= 30.5, f"Unexpected M4R duration: {m4r_info}"
+
+                # 6b. Verify Web Share API integration (mocked navigator.canShare/share on converted .m4r)
+                assert page.is_hidden("#share-btn"), "Expected #share-btn hidden when file sharing unsupported"
+                page.evaluate(
+                    """() => {
+                        window.__sharedCalls = [];
+                        Object.defineProperty(navigator, 'canShare', {
+                            configurable: true,
+                            value: (data) => Boolean(data && data.files && data.files.length === 1),
+                        });
+                        Object.defineProperty(navigator, 'share', {
+                            configurable: true,
+                            value: async (data) => {
+                                const f = data.files[0];
+                                window.__sharedCalls.push({ name: f.name, size: f.size, type: f.type });
+                                if (window.__simulateAbort) {
+                                    throw new DOMException('User cancelled', 'AbortError');
+                                }
+                            },
+                        });
+                    }"""
+                )
+                # Re-convert quickly (engine already loaded) to confirm #share-btn renders and works at 375px
+                page.set_viewport_size({"width": 375, "height": 812})
+                page.click("#convert-btn")
+                page.wait_for_selector("#share-btn:not([hidden])", timeout=30000)
+                check_responsive_invariants(page, "375-with-share-btn")
+                page.click("#share-btn")
+                shared_calls = page.evaluate("() => window.__sharedCalls")
+                assert len(shared_calls) == 1
+                assert shared_calls[0]["name"] == "long_45s.m4r"
+                assert shared_calls[0]["size"] > 10_000
+                assert page.is_hidden("#share-error")
+
+                # AbortError must remain silent
+                page.evaluate("() => { window.__simulateAbort = true; }")
+                page.click("#share-btn")
+                page.wait_for_timeout(100)
+                assert page.is_hidden("#share-error")
+                page.set_viewport_size({"width": 1280, "height": 800})
 
                 # 7. Upload short_28s.wav -> verify <30s behavior
                 print("[E2E] Testing short_28s.wav upload...", flush=True)

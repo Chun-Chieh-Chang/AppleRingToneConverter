@@ -188,3 +188,25 @@ export function formatFileSize(bytes) {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+/**
+ * Determine whether the current browser supports sharing a generated audio File via Web Share API.
+ */
+export function canShareAudioFile(nav, file) {
+  if (!nav || typeof nav.share !== "function" || typeof nav.canShare !== "function" || !file) {
+    return false;
+  }
+  try {
+    return nav.canShare({ files: [file] }) === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Check whether an error came from the user cancelling the native share sheet.
+ */
+export function isShareAbortError(err) {
+  return Boolean(err && err.name === "AbortError");
+}
+

@@ -2,9 +2,11 @@ import { convertMedia, isEngineLoaded, probeAndExtractPreview } from "./ffmpeg-s
 import { createTimeline } from "./timeline.js";
 import {
   LOCKED_DURATION,
+  canShareAudioFile,
   computeLockedWindow,
   formatFileSize,
   formatTrimTime,
+  isShareAbortError,
   sanitizeDownloadName,
   validateTrimRange,
 } from "./time-utils.js";
@@ -54,6 +56,8 @@ const els = {
   convertError: document.getElementById("convert-error"),
   resultPanel: document.getElementById("result-panel"),
   downloadLink: document.getElementById("download-link"),
+  shareBtn: document.getElementById("share-btn"),
+  shareError: document.getElementById("share-error"),
   resultPlayer: document.getElementById("result-player"),
 };
 
@@ -61,6 +65,7 @@ const appState = {
   file: null,
   mediaUrl: null,
   resultUrl: null,
+  resultFile: null,
   duration: 0,
   isVideo: false,
   startSeconds: 0,
@@ -168,7 +173,10 @@ function revokeUrl(key) {
 function clearResult() {
   stopAudition();
   revokeUrl("resultUrl");
+  appState.resultFile = null;
   els.resultPanel.hidden = true;
+  els.shareBtn.hidden = true;
+  els.shareError.hidden = true;
   els.resultPlayer.removeAttribute("src");
   els.resultPlayer.load();
   els.convertError.hidden = true;
@@ -540,11 +548,15 @@ els.convertBtn.addEventListener("click", async () => {
 
     const downloadName = sanitizeDownloadName(appState.file.name, outputExt);
     const resultUrl = URL.createObjectURL(blob);
+    const resultFile = new File([blob], downloadName, { type: "audio/mp4" });
     appState.resultUrl = resultUrl;
+    appState.resultFile = resultFile;
 
     els.downloadLink.href = resultUrl;
     els.downloadLink.download = downloadName;
     els.downloadLink.textContent = `⬇️ 下載 ${downloadName}`;
+    els.shareBtn.hidden = !canShareAudioFile(navigator, resultFile);
+    els.shareError.hidden = true;
     els.resultPlayer.src = resultUrl;
     els.resultPanel.hidden = false;
     setProgress(1, "轉檔完成");
@@ -555,6 +567,22 @@ els.convertBtn.addEventListener("click", async () => {
   } finally {
     appState.converting = false;
     syncTrimStateAndUi({ resetSelection: false });
+  }
+});
+
+els.shareBtn.addEventListener("click", async () => {
+  if (!appState.resultFile) return;
+  els.shareError.hidden = true;
+  try {
+    await navigator.share({
+      title: appState.resultFile.name,
+      files: [appState.resultFile],
+    });
+  } catch (err) {
+    if (!isShareAbortError(err)) {
+      els.shareError.textContent = "無法開啟系統分享選單，請改用上方下載按鈕儲存檔案。";
+      els.shareError.hidden = false;
+    }
   }
 });
 
