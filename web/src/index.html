@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Apple Ringtone Converter — iPhone 鈴聲製作工具</title>
+  <meta name="description" content="免上傳、永不休眠的純前端 iPhone 鈴聲 (.m4r) 轉檔與 30 秒剪輯工具。">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="app-header">
+      <div class="header-text">
+        <h1>Apple Ringtone Converter</h1>
+        <p class="subtitle">純前端本機轉檔・免上傳・永不休眠，將影音快速裁切為 iPhone 鈴聲 (.m4r)</p>
+      </div>
+      <button
+        type="button"
+        id="theme-toggle"
+        class="btn btn-icon"
+        aria-label="切換淺色或深色主題"
+        title="切換淺色 / 深色主題"
+      >
+        <span id="theme-icon" aria-hidden="true">🌙</span>
+      </button>
+    </header>
+
+    <main class="main-stack">
+      <!-- Card 1: File Picker -->
+      <section class="card" aria-labelledby="upload-heading">
+        <div class="card-header">
+          <h2 id="upload-heading">1. 選擇來源影音檔案</h2>
+          <span class="badge" id="engine-badge">本機引擎待命</span>
+        </div>
+
+        <input
+          type="file"
+          id="file-input"
+          class="sr-only"
+          accept=".mp4,.mkv,.avi,.mov,.webm,.mp3,.wav,.flac,.m4a,.aac,.ogg,audio/*,video/*"
+        >
+
+        <button type="button" id="dropzone" class="dropzone" aria-describedby="upload-formats">
+          <span class="dropzone-icon" aria-hidden="true">🎵</span>
+          <span class="dropzone-title">點擊選擇或拖放影音檔案</span>
+          <span class="dropzone-hint" id="upload-formats">支援 MP4, MOV, MKV, AVI, WEBM, MP3, WAV, FLAC, M4A</span>
+        </button>
+
+        <div id="file-meta" class="file-meta" hidden>
+          <div class="file-meta-main">
+            <strong id="file-name" class="file-name"></strong>
+            <span id="file-details" class="file-details"></span>
+          </div>
+          <button type="button" id="replace-file-btn" class="btn btn-secondary">更換檔案</button>
+        </div>
+
+        <div id="size-warning" class="alert alert-warning" role="status" hidden></div>
+        <div id="file-error" class="alert alert-error" role="alert" hidden></div>
+        <div id="probe-status" class="alert alert-info" role="status" hidden></div>
+      </section>
+
+      <!-- Card 2: Live Media Preview -->
+      <section id="preview-card" class="card" aria-labelledby="preview-heading" hidden>
+        <h2 id="preview-heading">2. 即時視訊 / 音訊預覽</h2>
+        <div class="media-frame">
+          <video id="video-player" class="media-player" controls playsinline preload="metadata" hidden></video>
+          <audio id="audio-player" class="media-player" controls preload="metadata" hidden></audio>
+        </div>
+        <p id="preview-fallback-note" class="note-text" hidden></p>
+      </section>
+
+      <!-- Card 3: Output Format & Trimming -->
+      <section id="options-card" class="card" aria-labelledby="options-heading" hidden>
+        <h2 id="options-heading">3. 輸出格式與剪輯區間</h2>
+
+        <div class="options-grid">
+          <div class="field-group">
+            <label for="output-format" class="field-label">輸出格式</label>
+            <select id="output-format" class="select-control">
+              <option value=".m4r" selected>iPhone 鈴聲 (.m4r)</option>
+              <option value=".m4a">高品質音訊 (.m4a)</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <span class="field-label">時間剪輯</span>
+            <label class="checkbox-card" for="enable-trim">
+              <input type="checkbox" id="enable-trim" checked>
+              <span>啟用時間剪輯</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="trim-section" class="trim-section">
+          <label class="checkbox-card" for="lock-30s">
+            <input type="checkbox" id="lock-30s" checked>
+            <span>鎖定 30 秒鈴聲長度 (推薦 iPhone 最佳規格)</span>
+          </label>
+
+          <div id="trim-info" class="alert alert-info" role="status" hidden></div>
+          <div id="trim-warning" class="alert alert-warning" role="alert" hidden></div>
+
+          <div id="timeline-container" class="timeline-container" hidden></div>
+
+          <div id="custom-inputs" class="custom-inputs" hidden>
+            <div class="field-group">
+              <label for="custom-start-input" class="field-label">起點（秒）</label>
+              <input type="number" id="custom-start-input" class="number-control" min="0" step="0.1" value="0">
+            </div>
+            <div class="field-group">
+              <label for="custom-end-input" class="field-label">終點（秒）</label>
+              <input type="number" id="custom-end-input" class="number-control" min="0.1" step="0.1" value="30">
+            </div>
+          </div>
+
+          <div class="readout-grid">
+            <div class="readout-item">
+              <span class="readout-label">起點</span>
+              <strong id="readout-start" class="readout-value">00:00:00</strong>
+            </div>
+            <div class="readout-item">
+              <span class="readout-label">終點</span>
+              <strong id="readout-end" class="readout-value">00:00:30</strong>
+            </div>
+            <div class="readout-item">
+              <span class="readout-label">鈴聲總長度</span>
+              <strong id="readout-length" class="readout-value">30.00 秒</strong>
+            </div>
+          </div>
+
+          <button type="button" id="audition-btn" class="btn btn-secondary btn-full">
+            ▶️ 立即試聽選定鈴聲片段
+          </button>
+        </div>
+      </section>
+
+      <!-- Card 4: Convert & Download -->
+      <section id="action-card" class="card" aria-labelledby="convert-heading" hidden>
+        <h2 id="convert-heading">4. 轉檔與下載</h2>
+
+        <button type="button" id="convert-btn" class="btn btn-primary btn-full">
+          🚀 開始轉檔並產生鈴聲
+        </button>
+
+        <div id="progress-panel" class="progress-panel" hidden>
+          <div class="progress-header">
+            <span id="progress-status">準備中...</span>
+            <span id="progress-percent" class="tabular">0%</span>
+          </div>
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar-wrap">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+        </div>
+
+        <div id="convert-error" class="alert alert-error" role="alert" hidden></div>
+
+        <div id="result-panel" class="result-panel" hidden>
+          <div class="alert alert-success" role="status">
+            🎉 轉檔成功！所有處理皆於您的瀏覽器本機完成，點擊下方按鈕即可儲存鈴聲。
+          </div>
+          <a id="download-link" class="btn btn-success btn-full" href="#" download="ringtone.m4r">
+            ⬇️ 下載 ringtone.m4r
+          </a>
+          <div class="result-audio-wrap">
+            <span class="result-audio-label">轉檔成品試聽：</span>
+            <audio id="result-player" class="media-player" controls preload="metadata"></audio>
+          </div>
+        </div>
+      </section>
+
+      <!-- Collapsible Guide -->
+      <details class="card guide-card">
+        <summary class="guide-summary">📱 如何將 .m4r 鈴聲匯入 iPhone？</summary>
+        <ol class="guide-list">
+          <li><strong>電腦匯入（Finder / iTunes）</strong>：將 iPhone 連接電腦，打開 Finder（Mac）或 Apple 裝置 / iTunes（Windows），將下載的 <code>.m4r</code> 直接拖入「鈴聲」同步。</li>
+          <li><strong>純手機免電腦匯入（GarageBand）</strong>：在 iPhone 儲存檔案後，透過免費 App「GarageBand」匯入音訊並「輸出為鈴聲」。</li>
+          <li><strong>套用鈴聲</strong>：前往 iPhone「設定」→「聲音與觸覺回饋」→「鈴聲」，即可選用。</li>
+        </ol>
+      </details>
+    </main>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

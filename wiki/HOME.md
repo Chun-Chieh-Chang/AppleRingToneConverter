@@ -6,9 +6,10 @@
 
 ## 📌 專案總覽
 本專案提供跨平台、零依賴、高品質的 iPhone 鈴聲製作方案，涵蓋：
-- **Web 雲端版**：以 Streamlit 架構部署，支援行動端與電腦端瀏覽器。
-- **Desktop 桌面版**：以 Python Tkinter + OpenCV + Pillow 打造，支援視訊即時影格跳轉與 Windows 原生音訊試聽。
-- **核心轉檔層**：基於 FFmpeg 高階封裝，支援直接無損複製 (Direct Stream Copy) 與 256k AAC 高品質重編碼。
+- **Web 線上版（GitHub Pages 主力版）**：以 `web/` 純前端架構與瀏覽器本機 `FFmpeg.wasm` 打造，支援行動端與電腦端瀏覽器，**免上傳、永不休眠**。
+- **Desktop 桌面版**：以 Python Tkinter + OpenCV + Pillow 打造，支援視訊即時影格跳轉、大容量檔案與 Windows 原生音訊試聽。
+- **舊版雲端備援**：保留 `streamlit_app.py` 與 `locked_timeline.py` 作為相容備援。
+- **核心轉檔層**：基於 FFmpeg 高階封裝（桌面端原生執行檔與瀏覽器端 WASM 雙軌支援），支援 256k AAC 高品質編碼與 `.m4r` / `.m4a` 輸出。
 
 ---
 

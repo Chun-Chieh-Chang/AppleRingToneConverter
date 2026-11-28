@@ -7,11 +7,13 @@
 ## 🏛️ 1. 設計原則 (Design Principles)
 
 - **SSOT (Single Source of Truth，單一事實來源)**：
-  - 所有通用業務邏輯（如時間格式化 `format_seconds`、字串解析 `parse_seconds`）統一集中於 `core/utils.py`。
-  - 桌面端 (`main.py`)、網頁端 (`streamlit_app.py`) 與測試套件 (`tests/test_validation.py`) 統一自 `core.utils` 匯入，消除重複實作與邏輯漂移。
+  - Python 端通用時間邏輯集中於 `core/utils.py`；桌面端 (`main.py`)、舊版網頁備援 (`streamlit_app.py`) 與測試套件 (`tests/test_validation.py`) 統一自 `core.utils` 匯入。
+  - 純前端網頁版時間與轉檔參數邏輯集中於 `web/src/time-utils.js`，與瀏覽器 DOM 表現層 (`app.js`, `timeline.js`) 完全分離，供 Node 單元測試直接確效。
 - **MECE (Mutually Exclusive, Collectively Exhaustive，相互獨立、完全窮盡)**：
-  - 核心轉換引擎與 UI 表現層完全分離。
-  - 桌面端與網頁端均依賴底層 `AudioConverter` 與 `utils`，保證跨平台運作之一致性。
+  - 核心轉換引擎與 UI 表現層完全分離；線上純前端靜態版 (`web/`) 與本機 Python 桌面版 (`main.py`) 各自獨立運作。
+  - GitHub Actions 明確拆分為兩條獨立管線：`.github/workflows/main.yml` 負責 Python 確效，`.github/workflows/pages.yml` 負責純前端單元測試、打包與 GitHub Pages 部署。
+- **零休眠與本機隱私架構 (Zero-Sleep Client-Side WASM)**：
+  - 線上網頁版使用單執行緒 `@ffmpeg/ffmpeg` + `@ffmpeg/core` (v0.12)，全部 WASM/Worker 資源同源打包於 `web/dist/vendor/`，不依賴 `SharedArrayBuffer` 或 COOP/COEP Header，可穩定部署於 GitHub Pages 子路徑並永不休眠。
 - **防禦性降級 (Defensive Graceful Degradation)**：
   - 桌面端對 OpenCV 與 winsound 進行條件式匯入；若環境缺乏視訊解碼庫，系統自動切換至純音訊預覽，絕不崩潰。
 
@@ -22,37 +24,47 @@
 ```mermaid
 graph TD
     subgraph UI_Layer [表現層 (Presentation Layer)]
-        Web[streamlit_app.py<br/>網頁版介面]
+        WebStatic[web/src/<br/>純前端 GitHub Pages 介面]
         Desktop[main.py<br/>Tkinter 桌面版介面]
+        WebLegacy[streamlit_app.py<br/>舊版 Streamlit 備援]
     end
 
     subgraph Core_Layer [核心業務層 (Core Logic)]
-        Utils[core/utils.py<br/>SSOT 時間解析與轉換]
+        WebUtils[web/src/time-utils.js<br/>前端時間與 FFmpeg 參數 SSOT]
+        Utils[core/utils.py<br/>Python 時間解析與轉換 SSOT]
         Converter[core/converter.py<br/>AudioConverter 轉檔引擎]
     end
 
     subgraph Engine_Layer [底層處理層 (Engines & Hardware)]
-        FFmpeg[FFmpeg / FFprobe]
+        FFmpegWasm[FFmpeg.wasm 單執行緒<br/>瀏覽器本機轉檔]
+        FFmpeg[原生 FFmpeg / FFprobe]
         CV2[OpenCV / PIL 影格渲染]
         AudioAPI[HTML5 Audio / winsound]
     end
 
-    subgraph Quality_Layer [品質確效層 (Quality Assurance)]
-        Tests[tests/test_validation.py<br/>軟體確效套件]
-        CI[GitHub Actions CI/CD]
+    subgraph Quality_Layer [品質確效與部署層 (QA & CI/CD)]
+        WebTests[web/tests/<br/>Node 單元測試 + Playwright E2E]
+        Tests[tests/<br/>pytest 確效套件]
+        PagesCI[.github/workflows/pages.yml<br/>GitHub Pages 自動部署]
+        MainCI[.github/workflows/main.yml<br/>Python CI]
     end
 
-    Web --> Utils
-    Web --> Converter
+    WebStatic --> WebUtils
+    WebStatic --> FFmpegWasm
+    WebStatic --> AudioAPI
+    WebLegacy --> Utils
+    WebLegacy --> Converter
     Desktop --> Utils
     Desktop --> Converter
     Converter --> FFmpeg
     Desktop --> CV2
     Desktop --> AudioAPI
-    Web --> AudioAPI
+    WebTests --> WebStatic
+    WebTests --> WebUtils
+    PagesCI --> WebTests
     Tests --> Utils
     Tests --> Converter
-    CI --> Tests
+    MainCI --> Tests
 ```
 
 ---

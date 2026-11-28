@@ -11,17 +11,20 @@
   - 支援**無損複製 (Direct Stream Copy)**：若來源音訊已是 AAC，則不重新編碼。
   - 支援**高品質重編碼**：自動轉換為 256k AAC。
 - **精準時間軸剪輯**：直觀滑桿調節起訖點，支援 30 秒一鍵鎖定規格。
-- **多端支援**：包含**桌面視窗版 (Tkinter + OpenCV)** 與**網頁版 (Streamlit)**。
-- **自動化軟體確效**：內建 pytest 自動確效測試套件與 GitHub Actions CI/CD 防線。
+- **多端支援**：
+  - **線上純前端網頁版 (`web/`, GitHub Pages)**：採用瀏覽器端 `FFmpeg.wasm`，**免上傳、零伺服器冷啟動、永不休眠**。
+  - **桌面視窗版 (`main.py`, Tkinter + OpenCV)**：支援大容量檔案與影格即時同步預覽。
+  - **舊版雲端介面 (`streamlit_app.py`)**：保留為相容備援。
+- **自動化軟體確效**：內建 Node 單元測試、Playwright 真實瀏覽器 E2E 與 Python `pytest` 確效套件，並整合 GitHub Actions CI/CD 與 GitHub Pages 自動部署防線。
 
 
 ---
 
-## 🚀 線上使用 (Web Version)
-點擊下方連結即可直接在瀏覽器中開始轉檔：
-### [👉 點此開啟線上轉檔工具](https://appleringtoneconverter-arrhimpx7nqwc36secdbcu.streamlit.app/)
+## 🚀 線上使用 (Web Version - GitHub Pages 永不休眠)
+點擊下方連結即可直接在瀏覽器中於本機完成轉檔（檔案無需上傳至伺服器）：
+### [👉 點此開啟線上轉檔工具](https://chun-chieh-chang.github.io/AppleRingToneConverter/)
 
-> **部署說明**：本專案已配置 `packages.txt` 與 `requirements.txt`，可直接於 Streamlit Cloud 部署。預設主程式路徑為 `streamlit_app.py`。
+> **部署說明**：本專案透過 `.github/workflows/pages.yml` 將 `web/` 建置並自動部署至 **GitHub Pages**，無後端容器休眠問題；`streamlit_app.py` 保留作為舊版雲端相容備援。
 
 ---
 
@@ -46,23 +49,27 @@
 ---
 
 ## 🛠️ 專案結構 (MECE Principle & SSOT)
+- `web/`: **線上純前端靜態版 (GitHub Pages 主力版)**
+  - `src/`: Vanilla ES Modules UI (`index.html`, `styles.css`, `app.js`, `timeline.js`, `time-utils.js`, `ffmpeg-service.js`)，支援 Light/Dark 主題、30 秒拖曳區間與本機 `FFmpeg.wasm` 編碼
+  - `build.mjs`: 靜態產物打包腳本，輸出至 `web/dist/`
+  - `tests/`: Node 單元測試 (`time-utils.test.mjs`) 與 Playwright 真實瀏覽器 E2E 確效 (`e2e_playwright.py`)
 - `core/`:
   - `converter.py`: 核心影音轉檔引擎 (FFmpeg / FFprobe 封裝)
   - `utils.py`: SSOT 時間解析與格式化唯一真相來源
 - `main.py`: 桌面版 Tkinter 介面 (具備 OpenCV 影格即時同步與 winsound 試聽)
-- `streamlit_app.py`: 網頁版 Streamlit 介面 (具備即時播放器與時間軸滑桿)
-- `tests/`: 軟體自動確效套件 (`test_validation.py`)
+- `streamlit_app.py` / `locked_timeline.py`: 舊版 Streamlit 網頁介面（保留備援）
+- `tests/`: Python 軟體自動確效套件 (`test_validation.py`, `test_streamlit_app.py`)
 - `docs/`: 系統架構規範 (`ARCHITECTURE.md`) 與使用者指南 (`USER_GUIDE.md`)
 - `wiki/`: 專案知識庫與治理標準 (`HOME.md`)
 - `build_portable.py`: 一鍵打包可攜式二進位執行檔腳本
 - `run_app.bat`: Windows 快速啟動腳本
-- `.github/`: GitHub Actions 自動化 CI/CD 確效工作流
+- `.github/workflows/`: `main.yml` (Python CI) 與 `pages.yml` (GitHub Pages 建置與部署)
 
 
 ---
 
 ## 🛠️ 技術棧
-- **核心處理**: Python, FFmpeg
-- **桌面介面**: Tkinter
-- **網頁介面**: Streamlit
-- **自動化**: GitHub Actions
+- **線上網頁前端**: Vanilla ES Modules, CSS Design Tokens, FFmpeg.wasm (`@ffmpeg/ffmpeg` / `@ffmpeg/core`)
+- **核心與桌面處理**: Python, FFmpeg, Tkinter, OpenCV
+- **舊版網頁備援**: Streamlit
+- **自動化與託管**: GitHub Actions, GitHub Pages, Playwright, pytest

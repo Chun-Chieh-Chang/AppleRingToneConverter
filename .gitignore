@@ -17,4 +17,6 @@ bin/ffprobe.exe
 build/
 dist/
 *.spec
+web/node_modules/
+web/dist/
 

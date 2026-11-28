@@ -1,5 +1,37 @@
 # Development Log - Apple Ringtone Converter
 
+## [2026-11-28] 根治線上版工具休眠：純前端 FFmpeg.wasm + GitHub Pages 架構
+
+### 任務描述
+使用者回報線上工具開啟時經常出現 Streamlit Community Cloud `Zzzz - This app has gone to sleep due to inactivity` 休眠畫面，影響即時使用體驗。
+
+### 根因分析 (RCA)
+- 原線上版託管於 **Streamlit Community Cloud 免費方案**，長時間無 WebSocket 活躍連線即會將容器休眠，且必須由人工點擊頁面按鈕喚醒；單純 HTTP ping 無法保活，GitHub Actions 排程喚醒亦受限於 60 天無 commit 自動停用及容器偶發重啟，屬治標不治本。
+- 從第一性原理出發，此工具處理的音檔與短片大多在 50–100 MB 內，核心運算完全不需伺服器或資料庫，改為瀏覽器本機執行的純靜態網頁部署於 **GitHub Pages** 才能從根本達成「100% 永不休眠、免上傳、零冷啟動」。
+
+### 矯正與預防措施 (CAPA)
+1. **建立純前端靜態應用 (`web/`)**：
+   - 採用 Vanilla ES Modules + 單執行緒 `@ffmpeg/ffmpeg` / `@ffmpeg/core` (`0.12.10`)，將 Worker、Core JS 與 WASM 同源打包至 `web/dist/vendor/`，不依賴 `SharedArrayBuffer` 或 COOP/COEP Header，可在 GitHub Pages 子路徑 (`/AppleRingToneConverter/`) 穩定運作。
+   - 實作 `web/src/time-utils.js` (SSOT 時間計算與 FFmpeg 參數生成)、`web/src/ffmpeg-service.js` (懶載入、並發鎖與虛擬 FS `finally` 釋放防洩漏)、`web/src/timeline.js` (30 秒鎖定區間拖曳 + 自訂雙滑塊 + 鍵盤方向鍵支援 + 試聽進度指針)。
+   - 遵循色彩大師規範 (Light/Dark 雙模式切換)、4px 網格、全介面字體 ≥ 14px、互動控制項熱區 ≥ 44×44px，並支援不支援原生解碼容器 (MKV/AVI) 的本機 FFmpeg 預覽降級及 >150 MB 提醒。
+2. **建立自動化建置與 GitHub Pages 部署管線 (`.github/workflows/pages.yml`)**：
+   - 於 `main` 分支 push / PR 自動執行 `npm ci` -> `npm test` -> `npm run build` 並部署至 GitHub Pages。
+   - 保留 `main.py` 桌面版與既有 `streamlit_app.py`、`tests/` 套件，維持 MECE 分離與零回歸。
+3. **文件同步**：更新 `README.md`、`docs/ARCHITECTURE.md`、`docs/USER_GUIDE.md`、`wiki/HOME.md` 與 `.gitignore`。
+
+### 失敗紀錄與修復過程
+- **Playwright 拖曳座標初測未觸發移動**：首輪 E2E 在 1280×800 視口直接取 `.timeline-handle-locked` 的 `bounding_box()` 並拖曳時，因時間軸位於頁面捲動折線下方導致滑鼠事件未命中元素；於測試腳本補上 `scroll_into_view_if_needed()` 後成功驗證拖曳移動。
+- **CSS 轉場擷取時間差**：首輪截圖在點擊主題切換或轉檔完成瞬間立即截取，導致 `.dropzone` / `.btn-icon` / `.progress-fill` 處於 180ms transition 中途狀態；調整截圖前等待 250ms 確認穩態顯示完全正確。
+
+### 驗證結果
+- **JS 單元測試 (`npm --prefix web test`)**：6/6 通過（涵蓋 `0.75s` / `28s` / `30s` / `30.9s` / `60s` 鎖定邊界、無效輸入拋錯、FFmpeg 參數建置與檔名淨化）。
+- **靜態建置 (`npm --prefix web run build`)**：成功產出 `web/dist/` 共 11 項必要檔案（含 `vendor/ffmpeg` 與 `vendor/ffmpeg-core/ffmpeg-core.wasm`）並通過存在性與非空檢查。
+- **Playwright 真實瀏覽器 E2E (`web/tests/e2e_playwright.py`)**：於 `/AppleRingToneConverter/` 子路徑模擬真實 GitHub Pages 環境執行通過：
+  - 375×812 (Light/Dark)、390×844、768×1024、1280×800 全視口零水平溢出、所有可見文字 ≥ 14px、所有可見控制項 ≥ 44×44px、0 個 console/page/HTTP 錯誤。
+  - `broken.wav` 錯誤攔截與恢復正常；`long_45s.wav` 鎖定 30 秒拖曳 + 試聽 + 實際 `FFmpeg.wasm` 轉檔下載 `.m4r`，經本機 `AudioConverter` 探測確效為 `30.00s` 純音訊 (`103,847 bytes`)。
+  - `short_28s.wav` 小於 30 秒提示與自訂區間 `5s–15s` 轉 `.m4a` 下載，經本機 `AudioConverter` 探測確效為 `10.00s` 純音訊 (`31,584 bytes`)。
+- **Python 既有回歸確效 (`python -m pytest tests`)**：11/11 全數通過。
+
 ## 網頁版剪輯與手機版發布驗收
 
 - CI 執行 `python -m pytest tests`，覆蓋 0.75、28、30、30.9、31 秒素材、切換剪輯模式、同名換檔及無效檔案。
